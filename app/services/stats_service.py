@@ -1,29 +1,47 @@
 """
 統計データのビジネスロジックを担当
 """
-from repositories.stats_repository import StatsRepository
+from threading import Lock
+import time
 
-# バグ: キャッシュ機構がないため、ページアクセス毎に全データを取得して遅い
-# 修正方法: flask-cachingを使うか、簡易的なメモリキャッシュを実装する
+from repositories.stats_repository import StatsRepository
 
 class StatsService:
     """統計データのビジネスロジック"""
 
     def __init__(self):
         self.repository = StatsRepository()
+        self.cache = {}
+        self.cache_timeout = 300
+        self.cache_lock = Lock()
 
     def get_summary(self):
         """基本統計情報を取得"""
+        with self.cache_lock:
+            cached = self.cache.get('summary')
+            if cached is not None:
+                summary, expires_at = cached
+                if time.monotonic() < expires_at:
+                    return summary.copy()
+
+            summary = self._fetch_summary()
+            if summary is not None:
+                self.cache['summary'] = (summary, time.monotonic() + self.cache_timeout)
+                return summary.copy()
+
+        # データ取得失敗時のデフォルト値
+        return {
+            'total_spots': 0,
+            'total_reviews': 0,
+            'total_users': 0,
+            'total_events': 0,
+            'avg_rating_overall': 0
+        }
+
+    def _fetch_summary(self):
         summary = self.repository.fetch_summary()
         if not summary:
-            # データ取得失敗時のデフォルト値
-            return {
-                'total_spots': 0,
-                'total_reviews': 0,
-                'total_users': 0,
-                'total_events': 0,
-                'avg_rating_overall': 0
-            }
+            return None
 
         # バグ: NULLチェックをせずにround()を実行するとエラーになる
         summary['avg_rating_overall'] = round(summary['avg_rating_overall'], 1)
