@@ -2,6 +2,9 @@
 ファイルアップロード処理
 """
 import os
+from tempfile import NamedTemporaryFile
+from uuid import uuid4
+
 from config import Config
 
 class FileService:
@@ -30,19 +33,23 @@ class FileService:
 
         return None
 
-    def save_review_photo(self, file, review_id):
+    def save_review_photo(self, file):
         """口コミ写真を保存"""
         file_ext = os.path.splitext(file.filename)[1].lower()
-        filename = f'review_{review_id}{file_ext}'
-
-        # 保存先ディレクトリの確認（存在しなければ作成）
+        filename = f'review_{uuid4().hex}{file_ext}'
         upload_dir = Config.UPLOAD_FOLDER
-        if not os.path.exists(upload_dir):
-            os.makedirs(upload_dir, exist_ok=True)
+        os.makedirs(upload_dir, exist_ok=True)
 
-        # ファイル保存
-        file_path = os.path.join(upload_dir, filename)
-        file.save(file_path)
+        temp_path = None
+        try:
+            with NamedTemporaryFile(dir=upload_dir, prefix='review_', delete=False) as temp_file:
+                temp_path = temp_file.name
+                file.save(temp_file)
+            os.replace(temp_path, os.path.join(upload_dir, filename))
+        except Exception:
+            if temp_path is not None:
+                self.delete_review_photo(os.path.basename(temp_path))
+            raise
 
         return filename
 

@@ -1,97 +1,76 @@
 #!/usr/bin/env python3
-"""
-Level 5 - Issue A のテストスクリプト
-問題: 口コミ投稿処理にトランザクション管理の不備がある
-期待: 画像保存失敗時に口コミをロールバックする処理が実装されること
-"""
-
-import sys
-import re
+"""Level 5-A の画像付き口コミ投稿の整合性を確認する。"""
+from contextlib import closing
+from io import BytesIO
+import os
 from pathlib import Path
+import sqlite3
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+from werkzeug.datastructures import FileStorage
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(PROJECT_ROOT / 'app'), str(PROJECT_ROOT)]
+
+from app import app
+from config import Config
+from database.init_db import init_database
 
 
-def check_transaction_handling():
-    """
-    review_service.pyのcreate_review_with_photoメソッドで
-    トランザクション処理が実装されているかをチェック
-    """
-    project_root = Path(__file__).parent.parent.parent
-    review_service = project_root / "app" / "services" / "review_service.py"
+class ReviewPhotoTest(unittest.TestCase):
+    def setUp(self):
+        temp = self.enterContext(TemporaryDirectory())
+        self.db_path = Path(temp) / 'test.db'
+        self.upload_dir = Path(temp) / 'reviews'
+        self.enterContext(patch.dict(os.environ, {'DB_PATH': str(self.db_path)}))
+        self.enterContext(patch.object(Config, 'UPLOAD_FOLDER', self.upload_dir))
+        init_database()
+        with closing(sqlite3.connect(self.db_path)) as db, db:
+            db.execute("INSERT INTO users (name, password) VALUES ('Test User', 'test')")
+            db.execute("INSERT INTO campus_spots (spot_name) VALUES ('Test Spot')")
+        self.client = app.test_client()
 
-    if not review_service.exists():
-        print(f"❌ エラー: {review_service} が見つかりません")
-        return False
+    def post_review(self, rating=4, with_photo=True):
+        fields = {'user_id': 1, 'spot_id': 1, 'review_content': 'Test review', 'rating': rating}
+        if with_photo:
+            photo = PROJECT_ROOT / 'frontend/assets/images/reviews/sample-photo-1.png'
+            fields['photo'] = (BytesIO(photo.read_bytes()), 'photo.png')
+        return self.client.post('/api/reviews', data=fields, content_type='multipart/form-data')
 
-    with open(review_service, 'r', encoding='utf-8') as f:
-        content = f.read()
+    def review_photos(self):
+        with closing(sqlite3.connect(self.db_path)) as db:
+            return db.execute('SELECT photo_filename FROM reviews').fetchall()
 
-    print("トランザクション処理の実装確認を開始します\n")
+    def test_partial_upload_failure_removes_file_and_skips_review(self):
+        def fail_during_save(_file, output):
+            output.write(b'partial')
+            raise OSError('write failed')
 
-    # create_review_with_photoメソッドの範囲を特定
-    lines = content.split('\n')
-    in_method = False
-    method_code = []
+        with patch.object(FileStorage, 'save', fail_during_save):
+            self.assertEqual(self.post_review().status_code, 400)
+        self.assertEqual(self.review_photos(), [])
+        self.assertEqual(list(self.upload_dir.iterdir()), [])
 
-    for line in lines:
-        stripped = line.strip()
+    def test_database_failure_removes_uploaded_photo(self):
+        self.assertEqual(self.post_review(rating=6).status_code, 400)
+        self.assertEqual(self.review_photos(), [])
+        self.assertEqual(list(self.upload_dir.iterdir()), [])
 
-        if 'def create_review_with_photo' in line:
-            in_method = True
+    def test_success_keeps_review_and_photo(self):
+        response = self.post_review()
+        self.assertEqual(response.status_code, 201)
+        filename = response.json['photo_filename']
+        self.assertEqual(self.review_photos(), [(filename,)])
+        self.assertTrue((self.upload_dir / filename).is_file())
 
-        if in_method:
-            # コメント行でない場合のみ追加
-            if not stripped.startswith('#'):
-                method_code.append(line)
-            # 次のメソッドの定義が来たら終了
-            if line.strip().startswith('def ') and 'def create_review_with_photo' not in line:
-                in_method = False
-
-    method_code_str = '\n'.join(method_code)
-
-    # トランザクション処理のパターンをチェック
-    # パターン1: except句内で口コミを削除
-    has_delete_in_except = bool(re.search(r'except.*:(?:[^:]*\n)*?.*self\.review_repo\.delete\s*\(\s*review_id\s*\)', method_code_str, re.MULTILINE))
-
-    # パターン2: 画像保存結果をチェックしてエラー時に口コミ削除
-    has_result_check_and_delete = bool(re.search(r'if\s+not\s+.*photo_filename.*:.*delete\s*\(\s*review_id\s*\)', method_code_str, re.DOTALL))
-
-    # パターン3: 画像保存失敗時にエラーを返す（successがfalse）
-    has_error_return = bool(re.search(r"except.*:(?:[^:]*\n)*?.*return.*'success':\s*False", method_code_str, re.MULTILINE))
-
-    # パターン4: 口コミを削除する処理（どこかに存在）
-    has_delete_review = bool(re.search(r'delete\s*\(\s*review_id\s*\)', method_code_str))
-
-    print("チェック結果:")
-    print(f"  except句内で口コミ削除: {'✅ あり' if has_delete_in_except else '❌ なし'}")
-    print(f"  保存結果チェック＋削除: {'✅ あり' if has_result_check_and_delete else '❌ なし'}")
-    print(f"  except句内でエラー返却: {'✅ あり' if has_error_return else '❌ なし'}")
-    print(f"  口コミ削除処理の存在: {'✅ あり' if has_delete_review else '❌ なし'}")
-    print()
-
-    # いずれかのトランザクション処理パターンが実装されていればOK
-    if has_delete_in_except or has_result_check_and_delete or (has_error_return and has_delete_review):
-        print("✅ 合格: トランザクション処理が実装されています")
-        return True
-    else:
-        print("❌ 不合格: トランザクション処理が実装されていません。Issue Aの「どうあるべきか」を確認してください。")
-        return False
+    def test_review_without_photo(self):
+        response = self.post_review(with_photo=False)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(self.review_photos(), [(None,)])
+        self.assertFalse(self.upload_dir.exists())
 
 
-def main():
-    print("=" * 60)
-    print("Level 5 - Issue A: トランザクション管理チェック")
-    print("=" * 60)
-
-    result = check_transaction_handling()
-
-    print("=" * 60)
-    if result:
-        print("🎉 テスト合格！")
-        sys.exit(0)
-    else:
-        print("💔 テスト不合格")
-        sys.exit(1)
-
-
-if __name__ == "__main__":
-    main()
+if __name__ == '__main__':
+    unittest.main()
