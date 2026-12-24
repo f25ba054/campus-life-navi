@@ -6,10 +6,18 @@ let currentUser = null;
 // ローカルストレージからユーザー情報を取得
 function loadUserFromStorage() {
     const userData = localStorage.getItem('currentUser');
-    if (userData) {
-        currentUser = JSON.parse(userData);
-        isLoggedIn = true;
-    }
+    currentUser = userData ? JSON.parse(userData) : null;
+    isLoggedIn = Boolean(currentUser);
+}
+
+function updateReviewForm() {
+    loadUserFromStorage();
+    document.getElementById('loginNotice').style.display = isLoggedIn ? 'none' : 'block';
+    document.getElementById('reviewForm').style.display = isLoggedIn ? 'block' : 'none';
+
+    const reviewerName = document.getElementById('reviewerName');
+    reviewerName.value = isLoggedIn ? currentUser.name : '';
+    reviewerName.readOnly = isLoggedIn;
 }
 
 // 施設詳細をAPIから取得して表示
@@ -22,21 +30,7 @@ async function loadSpotDetails() {
         return;
     }
 
-    // ログアウト後も口コミ投稿フォームが表示される
-    // 本来はログイン状態を確認してフォーム表示を制御すべき
-    // loadUserFromStorage();
-    // if (isLoggedIn) {
-    //     document.getElementById('loginNotice').style.display = 'none';
-    //     document.getElementById('reviewForm').style.display = 'block';
-    //     if (currentUser) {
-    //         document.getElementById('reviewerName').value = currentUser.name;
-    //         document.getElementById('reviewerName').readOnly = true;
-    //     }
-    // }
-
-    // バグ: 常にフォームを表示してしまう
-    document.getElementById('loginNotice').style.display = 'none';
-    document.getElementById('reviewForm').style.display = 'block';
+    updateReviewForm();
 
     try {
         // APIから施設データを取得
@@ -185,10 +179,7 @@ async function handleLogin() {
             // ローカルストレージに保存
             localStorage.setItem('currentUser', JSON.stringify(currentUser));
 
-            document.getElementById('loginNotice').style.display = 'none';
-            document.getElementById('reviewForm').style.display = 'block';
-            document.getElementById('reviewerName').value = currentUser.name;
-            document.getElementById('reviewerName').readOnly = true;
+            updateReviewForm();
 
             alert(`${currentUser.name}さんとしてログインしました`);
         } else {
@@ -376,3 +367,15 @@ function closeImageModal() {
 
 // ページ読み込み時に実行
 window.addEventListener('load', loadSpotDetails);
+window.addEventListener('pageshow', event => {
+    if (event.persisted) {
+        updateReviewForm();
+        loadReviews();
+    }
+});
+window.addEventListener('storage', event => {
+    if (event.key === 'currentUser' || event.key === null) {
+        updateReviewForm();
+        loadReviews();
+    }
+});
