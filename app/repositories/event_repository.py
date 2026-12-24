@@ -10,30 +10,29 @@ class EventRepository:
         """全行事を取得"""
         conn = get_db()
         if not conn:
-            return []
+            raise RuntimeError('データベースに接続できません')
 
         try:
             cursor = conn.cursor()
             cursor.execute('SELECT * FROM events ORDER BY event_date')
             events = [dict(row) for row in cursor.fetchall()]
             return events
-        except Exception as e:
-            print(f"行事一覧取得エラー: {e}")
-            return []
         finally:
             close_db(conn)
 
     def find_by_month(self, month):
         """月別で行事を取得"""
+        try:
+            month_str = f'{int(month):02d}'
+        except (TypeError, ValueError):
+            return []
+
         conn = get_db()
         if not conn:
-            return []
+            raise RuntimeError('データベースに接続できません')
 
         try:
             cursor = conn.cursor()
-            # 月の範囲チェックがない（13月なども受け付ける）
-            # 月の形式は "01", "02", ... "12"
-            month_str = f'{int(month):02d}'
             cursor.execute('''
                 SELECT * FROM events
                 WHERE substr(event_date, 6, 2) = ?
@@ -41,9 +40,6 @@ class EventRepository:
             ''', (month_str,))
             events = [dict(row) for row in cursor.fetchall()]
             return events
-        except Exception as e:
-            print(f"月別行事取得エラー: {e}")
-            return []
         finally:
             close_db(conn)
 
@@ -51,7 +47,7 @@ class EventRepository:
         """棟別で行事を取得"""
         conn = get_db()
         if not conn:
-            return []
+            raise RuntimeError('データベースに接続できません')
 
         try:
             cursor = conn.cursor()
@@ -62,9 +58,6 @@ class EventRepository:
             ''', (area,))
             events = [dict(row) for row in cursor.fetchall()]
             return events
-        except Exception as e:
-            print(f"棟別行事取得エラー: {e}")
-            return []
         finally:
             close_db(conn)
 
@@ -72,7 +65,7 @@ class EventRepository:
         """キーワードで行事を検索（行事名、場所、説明から検索）"""
         conn = get_db()
         if not conn:
-            return []
+            raise RuntimeError('データベースに接続できません')
 
         try:
             cursor = conn.cursor()
@@ -87,8 +80,5 @@ class EventRepository:
             cursor.execute(query)
             events = [dict(row) for row in cursor.fetchall()]
             return events
-        except Exception as e:
-            print(f"行事検索エラー: {e}")
-            return []
         finally:
             close_db(conn)
