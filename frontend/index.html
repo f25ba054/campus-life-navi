@@ -350,35 +350,34 @@
     <script>
         /**
          * チェックイン機能
-         * バグ: 未来の日付でもチェックインできてしまう
          */
         function checkIn(spotName, spotId) {
             const dateInput = document.getElementById(`visit-date-${spotId}`);
             const selectedDate = dateInput.value;
 
-            // 日付が選択されていないかチェックしていない
-            // 未来の日付かどうかをチェックしていない
-
-            if (selectedDate) {
-                // localStorageに保存
-                const checkinData = {
-                    spot: spotName,
-                    date: selectedDate,
-                    checkedAt: new Date().toISOString()
-                };
-
-                localStorage.setItem(`checkin_${spotId}`, JSON.stringify(checkinData));
-
-                alert(`${spotName}へのチェックインを記録しました！\n利用日: ${selectedDate}`);
-
-                // 日付入力をクリア
-                dateInput.value = '';
-
-                // 表示を更新
-                updateCheckinDisplay(spotId);
-            } else {
+            if (!selectedDate) {
                 alert('利用日を選択してください');
+                return;
             }
+
+            // 日付入力と今日のローカル日付を UTC の日付値にそろえて比較する
+            const now = new Date();
+            const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+            if (dateInput.valueAsNumber > today) {
+                alert('未来の日付は選択できません');
+                return;
+            }
+
+            const checkinData = {
+                spot: spotName,
+                date: selectedDate,
+                checkedAt: now.toISOString()
+            };
+            localStorage.setItem(`checkin_${spotId}`, JSON.stringify(checkinData));
+
+            alert(`${spotName}へのチェックインを記録しました！\n利用日: ${selectedDate}`);
+            dateInput.value = '';
+            updateCheckinDisplay(spotId);
         }
 
         /**
