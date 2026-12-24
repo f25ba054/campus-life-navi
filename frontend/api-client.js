@@ -70,8 +70,11 @@ class APIClient {
                 })
             });
 
-            if (!response.ok) throw new Error('口コミの投稿に失敗しました');
-            return await response.json();
+            const result = await response.json();
+            if (!response.ok) {
+                return { success: false, error: result.error || '口コミの投稿に失敗しました' };
+            }
+            return result;
         } catch (error) {
             console.error('エラー:', error);
             return { success: false, error: error.message };
