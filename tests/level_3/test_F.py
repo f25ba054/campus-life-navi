@@ -6,11 +6,20 @@ Level 3 - Issue F のテストスクリプト
 """
 
 import sys
-import requests
+from playwright.sync_api import Error, sync_playwright
 import random
 
 
 def test_review_length_limit():
+    with sync_playwright() as playwright:
+        request = playwright.request.new_context()
+        try:
+            return check_review_length_limit(request)
+        finally:
+            request.dispose()
+
+
+def check_review_length_limit(request):
     """
     口コミ投稿APIで文字数制限が実装されているかをチェック
     """
@@ -33,14 +42,14 @@ def test_review_length_limit():
 
     print("=== 長すぎる口コミのテスト（10万文字） ===")
     try:
-        response = requests.post(base_url, json={
+        response = request.post(base_url, data={
             'user_id': test_user_id,
             'spot_id': test_spot_id_1,
             'review_content': very_long_review,
             'rating': 5
-        }, timeout=10)
+        }, timeout=10_000)
 
-        if response.status_code >= 400:
+        if response.status >= 400:
             data = response.json()
             error_msg = data.get('error', '')
             # 文字数制限エラーかチェック
@@ -50,7 +59,7 @@ def test_review_length_limit():
             else:
                 print(f"⚠️  エラーが返されましたが、文字数制限エラーではありません: {error_msg}")
                 long_review_rejected = False
-        elif response.status_code in [200, 201]:
+        elif response.status in [200, 201]:
             data = response.json()
             if data.get('success') == False:
                 error_msg = data.get('error', '')
@@ -64,24 +73,24 @@ def test_review_length_limit():
                 print("❌ 長すぎる口コミが受け入れられてしまいました")
                 long_review_rejected = False
         else:
-            print(f"❌ 予期しないステータスコード {response.status_code}")
+            print(f"❌ 予期しないステータスコード {response.status}")
             long_review_rejected = False
 
-    except requests.exceptions.RequestException as e:
+    except Error as e:
         print(f"❌ リクエストエラー: {e}")
         long_review_rejected = False
 
     print()
     print("=== 正常な長さの口コミのテスト ===")
     try:
-        response = requests.post(base_url, json={
+        response = request.post(base_url, data={
             'user_id': test_user_id,
             'spot_id': test_spot_id_2,
             'review_content': normal_review,
             'rating': 5
-        }, timeout=10)
+        }, timeout=10_000)
 
-        if response.status_code in [200, 201]:
+        if response.status in [200, 201]:
             data = response.json()
             if data.get('success') == True or 'review_id' in data:
                 print("✅ 正常な口コミが受け入れられました")
@@ -90,10 +99,10 @@ def test_review_length_limit():
                 print(f"❌ 正常な口コミが拒否されました: {data}")
                 normal_review_accepted = False
         else:
-            print(f"❌ エラーステータス {response.status_code} を返しました")
+            print(f"❌ エラーステータス {response.status} を返しました")
             normal_review_accepted = False
 
-    except requests.exceptions.RequestException as e:
+    except Error as e:
         print(f"❌ リクエストエラー: {e}")
         normal_review_accepted = False
 
