@@ -52,24 +52,30 @@ function displayEvents(events) {
             'ground': 'グラウンド',
             'hall': '学生ホール'
         };
-        const areaDisplay = areaNames[event.area] || event.area;
+        const areaDisplay = Object.hasOwn(areaNames, event.area) ? areaNames[event.area] : event.area;
 
-        // XSS脆弱性（event_nameをエスケープせずにHTMLに挿入）
         eventElement.innerHTML = `
             <div class="event-date-box">
-                <div class="event-month">${month}月</div>
-                <div class="event-day">${day}</div>
+                <div class="event-month"></div>
+                <div class="event-day"></div>
             </div>
             <div class="event-info">
-                <h3>${event.event_name}</h3>
+                <h3></h3>
                 <div class="event-meta">
-                    <span class="event-location">📍 ${event.location}</span>
-                    <span class="event-area">${areaDisplay}</span>
-                    <span class="event-category">${event.category}</span>
+                    <span class="event-location"></span>
+                    <span class="event-area"></span>
+                    <span class="event-category"></span>
                 </div>
-                <p class="event-description">${event.description}</p>
+                <p class="event-description"></p>
             </div>
         `;
+        eventElement.querySelector('.event-month').textContent = `${month}月`;
+        eventElement.querySelector('.event-day').textContent = day;
+        eventElement.querySelector('h3').textContent = event.event_name;
+        eventElement.querySelector('.event-location').textContent = `📍 ${event.location ?? ''}`;
+        eventElement.querySelector('.event-area').textContent = areaDisplay;
+        eventElement.querySelector('.event-category').textContent = event.category;
+        eventElement.querySelector('.event-description').textContent = event.description;
 
         eventsGrid.appendChild(eventElement);
     });
