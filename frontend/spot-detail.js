@@ -238,11 +238,10 @@ async function submitReview(event) {
     //     return;
     // }
 
-    // バグ: 口コミ内容の空チェックがコメントアウトされている
-    // if (!text.trim()) {
-    //     alert('口コミ内容を入力してください');
-    //     return;
-    // }
+    if (!text.trim()) {
+        alert('口コミ内容を入力してください');
+        return;
+    }
 
     // 既存口コミの有無をチェック
     try {
