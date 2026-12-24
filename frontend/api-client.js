@@ -181,14 +181,9 @@ class APIClient {
 
     // 行事を検索
     async searchEvents(keyword) {
-        try {
-            const response = await fetch(`${this.baseURL}/events/search?q=${encodeURIComponent(keyword)}`);
-            if (!response.ok) throw new Error('検索に失敗しました');
-            return await response.json();
-        } catch (error) {
-            console.error('エラー:', error);
-            return [];
-        }
+        const response = await fetch(`${this.baseURL}/events/search?q=${encodeURIComponent(keyword)}`);
+        if (!response.ok) throw new Error('検索に失敗しました');
+        return await response.json();
     }
 
     // 統計情報を取得
