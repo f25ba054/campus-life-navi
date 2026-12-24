@@ -1,14 +1,23 @@
 let allEvents = [];
 let currentFilter = { type: 'all', value: 'all' };
+let latestEventsRequest = 0;
+
+function startEventsRequest() {
+    document.getElementById('searchResultInfo').textContent = '';
+    return ++latestEventsRequest;
+}
 
 // データベースから行事を読み込んで表示
 async function loadEventsFromDatabase() {
+    const requestId = startEventsRequest();
     try {
         const events = await apiClient.getEvents();
+        if (requestId !== latestEventsRequest) return;
         allEvents = events;
         displayEvents(events);
         console.log(`${events.length}件の行事を表示しました`);
     } catch (error) {
+        if (requestId !== latestEventsRequest) return;
         console.error('行事の読み込みに失敗しました:', error);
         alert('行事の読み込みに失敗しました。サーバーが起動していることを確認してください。');
     }
@@ -77,6 +86,7 @@ function displayEvents(events) {
 
 // 月別フィルタリング
 async function filterByMonth(month, clickedButton) {
+    const requestId = startEventsRequest();
     const monthButtons = document.querySelectorAll('#monthFilter .filter-btn');
     const areaButtons = document.querySelectorAll('#areaFilter .filter-btn');
 
@@ -99,8 +109,10 @@ async function filterByMonth(month, clickedButton) {
         } else {
             events = await apiClient.getEventsByMonth(month);
         }
+        if (requestId !== latestEventsRequest) return;
         displayEvents(events);
     } catch (error) {
+        if (requestId !== latestEventsRequest) return;
         console.error('月別フィルターエラー:', error);
         alert('フィルター処理に失敗しました');
     }
@@ -108,6 +120,7 @@ async function filterByMonth(month, clickedButton) {
 
 // 棟別フィルタリング
 async function filterByArea(area, clickedButton) {
+    const requestId = startEventsRequest();
     const areaButtons = document.querySelectorAll('#areaFilter .filter-btn');
     const monthButtons = document.querySelectorAll('#monthFilter .filter-btn');
 
@@ -130,8 +143,10 @@ async function filterByArea(area, clickedButton) {
         } else {
             events = await apiClient.getEventsByArea(area);
         }
+        if (requestId !== latestEventsRequest) return;
         displayEvents(events);
     } catch (error) {
+        if (requestId !== latestEventsRequest) return;
         console.error('棟別フィルターエラー:', error);
         alert('フィルター処理に失敗しました');
     }
@@ -142,6 +157,7 @@ async function searchEvents() {
     const searchInput = document.getElementById('searchInput');
     const keyword = searchInput.value.trim();
     const searchResultInfo = document.getElementById('searchResultInfo');
+    const requestId = startEventsRequest();
 
     if (!keyword) {
         searchResultInfo.textContent = 'キーワードを入力してください';
@@ -150,10 +166,11 @@ async function searchEvents() {
 
     try {
         const results = await apiClient.searchEvents(keyword);
+        if (requestId !== latestEventsRequest) return;
         displayEvents(results);
-        // バグ: 検索結果件数が表示されない
-        // searchResultInfo.textContent = `「${keyword}」の検索結果: ${results.length}件`;
+        searchResultInfo.textContent = `「${keyword}」の検索結果: ${results.length}件`;
     } catch (error) {
+        if (requestId !== latestEventsRequest) return;
         console.error('検索エラー:', error);
         searchResultInfo.textContent = '検索に失敗しました';
     }
