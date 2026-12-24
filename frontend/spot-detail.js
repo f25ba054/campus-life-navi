@@ -227,16 +227,15 @@ async function submitReview(event) {
         return;
     }
 
-    const rating = document.getElementById('ratingValue').value;
+    const rating = Number(document.getElementById('ratingValue').value);
     const text = document.getElementById('reviewText').value;
     const photoInput = document.getElementById('reviewPhoto');
     const photo = photoInput.files[0];
 
-    // バグ: 星評価0のチェックがコメントアウトされている
-    // if (rating === '0') {
-    //     alert('評価を選択してください');
-    //     return;
-    // }
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+        alert('星評価を1〜5の範囲で選択してください');
+        return;
+    }
 
     // バグ: 口コミ内容の空チェックがコメントアウトされている
     // if (!text.trim()) {
@@ -279,7 +278,7 @@ async function submitReview(event) {
                 currentUser.user_id,
                 currentSpotId,
                 text,
-                parseInt(rating)
+                rating
             );
         }
 
