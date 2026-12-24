@@ -1,6 +1,8 @@
 """
 口コミデータへのアクセスを担当
 """
+from contextlib import nullcontext
+
 from repositories.database import get_db, close_db
 
 class ReviewRepository:
@@ -96,7 +98,7 @@ class ReviewRepository:
         finally:
             close_db(conn)
 
-    def delete(self, review_id):
+    def delete(self, review_id, *, photo_cleanup=None):
         """口コミを削除"""
         conn = get_db()
         if not conn:
@@ -105,7 +107,12 @@ class ReviewRepository:
         try:
             cursor = conn.cursor()
             cursor.execute('DELETE FROM reviews WHERE review_id = ?', (review_id,))
-            conn.commit()
+            if cursor.rowcount != 1:
+                return False
+
+            # 写真を退避できなかった場合は、口コミの削除もロールバックする。
+            with photo_cleanup if photo_cleanup is not None else nullcontext():
+                conn.commit()
             return True
         except Exception as e:
             print(f"口コミ削除エラー: {e}")
