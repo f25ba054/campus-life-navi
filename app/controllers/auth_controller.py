@@ -1,7 +1,7 @@
 """
 認証に関するエンドポイント
 """
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, session
 from services.auth_service import AuthService
 
 auth_bp = Blueprint('auth', __name__)
@@ -24,11 +24,19 @@ def authenticate():
         result = auth_service.authenticate(user_id, password)
 
         if result['success']:
+            session.clear()
+            session['user_id'] = result['user']['user_id']
             return jsonify(result)
         else:
             return jsonify(result), 401
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
+
+@auth_bp.route('/logout', methods=['POST'])
+def logout():
+    """ログインセッションを終了"""
+    session.clear()
+    return '', 204
 
 @auth_bp.route('/users', methods=['POST'])
 def register_user():

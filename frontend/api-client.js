@@ -122,20 +122,18 @@ class APIClient {
         }
     }
 
+    // ログアウト
+    async logoutUser() {
+        const response = await fetch(`${this.baseURL}/logout`, { method: 'POST' });
+        if (!response.ok) throw new Error('ログアウトに失敗しました');
+    }
+
     // 口コミを削除
-    async deleteReview(reviewId, userId) {
+    async deleteReview(reviewId) {
         try {
             const response = await fetch(`${this.baseURL}/reviews/${reviewId}`, {
-                method: 'DELETE',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    user_id: userId
-                })
+                method: 'DELETE'
             });
-
-            if (!response.ok) throw new Error('口コミの削除に失敗しました');
             return await response.json();
         } catch (error) {
             console.error('エラー:', error);

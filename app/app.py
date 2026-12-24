@@ -15,6 +15,7 @@
 from flask import Flask
 from flask_cors import CORS
 import os
+from secrets import token_hex
 
 from config import Config
 from controllers.spot_controller import spot_bp
@@ -27,6 +28,10 @@ from controllers.static_controller import static_bp
 # Flaskアプリケーションの作成
 app = Flask(__name__)
 app.config.from_object(Config)
+app.config.update(
+    SECRET_KEY=os.environ.get('FLASK_SECRET_KEY') or token_hex(32),
+    SESSION_COOKIE_SAMESITE='Lax',
+)
 # CORS設定が緩すぎる
 # 全てのオリジン（*）からのアクセスを許可している
 # 悪意のあるサイトからAPIを呼び出される可能性がある

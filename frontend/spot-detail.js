@@ -190,6 +190,7 @@ async function handleLogin() {
             document.getElementById('reviewerName').value = currentUser.name;
             document.getElementById('reviewerName').readOnly = true;
 
+            await loadReviews();
             alert(`${currentUser.name}さんとしてログインしました`);
         } else {
             alert('ログインに失敗しました: ' + (result.message || 'ユーザーIDまたはパスワードが正しくありません'));
@@ -316,7 +317,7 @@ async function deleteReview(reviewId) {
     }
 
     try {
-        const result = await apiClient.deleteReview(reviewId, currentUser.user_id);
+        const result = await apiClient.deleteReview(reviewId);
 
         if (result.success) {
             alert('口コミを削除しました');

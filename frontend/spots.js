@@ -57,7 +57,15 @@ async function handleLogin() {
 }
 
 // ログアウト処理
-function handleLogout() {
+async function handleLogout() {
+    try {
+        await apiClient.logoutUser();
+    } catch (error) {
+        console.error('ログアウトエラー:', error);
+        alert('ログアウトに失敗しました');
+        return;
+    }
+
     isLoggedIn = false;
     currentUser = null;
     localStorage.removeItem('currentUser');

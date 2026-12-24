@@ -96,17 +96,20 @@ class ReviewRepository:
         finally:
             close_db(conn)
 
-    def delete(self, review_id):
-        """口コミを削除"""
+    def delete(self, review_id, user_id):
+        """投稿者の口コミを削除"""
         conn = get_db()
         if not conn:
             return False
 
         try:
             cursor = conn.cursor()
-            cursor.execute('DELETE FROM reviews WHERE review_id = ?', (review_id,))
+            cursor.execute(
+                'DELETE FROM reviews WHERE review_id = ? AND user_id = ?',
+                (review_id, user_id)
+            )
             conn.commit()
-            return True
+            return cursor.rowcount == 1
         except Exception as e:
             print(f"口コミ削除エラー: {e}")
             return False
