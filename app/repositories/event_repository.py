@@ -68,6 +68,26 @@ class EventRepository:
         finally:
             close_db(conn)
 
+    def find_by_month_and_area(self, month, area):
+        """月と棟で行事を取得"""
+        conn = get_db()
+        if not conn:
+            return []
+
+        try:
+            month_str = f'{int(month):02d}'
+            cursor = conn.execute('''
+                SELECT * FROM events
+                WHERE substr(event_date, 6, 2) = ? AND area = ?
+                ORDER BY event_date
+            ''', (month_str, area))
+            return [dict(row) for row in cursor.fetchall()]
+        except Exception as e:
+            print(f"月・棟別行事取得エラー: {e}")
+            return []
+        finally:
+            close_db(conn)
+
     def find_by_keyword(self, keyword):
         """キーワードで行事を検索（行事名、場所、説明から検索）"""
         conn = get_db()
