@@ -26,7 +26,7 @@ def test_esc_key_closes_modal():
             page.wait_for_timeout(1000)
 
             # 口コミに画像があるか確認
-            review_images = page.locator('.reviews-list img[onclick*="showImageModal"]')
+            review_images = page.get_by_role('img', name='口コミ画像', exact=True)
 
             if review_images.count() == 0:
                 print("❌ エラー: 口コミ画像が見つかりませんでした")
