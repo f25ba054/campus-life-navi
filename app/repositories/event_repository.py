@@ -31,7 +31,6 @@ class EventRepository:
 
         try:
             cursor = conn.cursor()
-            # 月の範囲チェックがない（13月なども受け付ける）
             # 月の形式は "01", "02", ... "12"
             month_str = f'{int(month):02d}'
             cursor.execute('''
