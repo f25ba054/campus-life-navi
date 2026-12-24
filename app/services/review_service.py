@@ -96,23 +96,23 @@ class ReviewService:
             'review_content': review_content,
             'rating': rating
         }
-        review_id = self.review_repo.create(review_data)
-
-        if not review_id:
-            return {'success': False, 'error': '口コミの作成に失敗しました'}
-
-        # 画像保存
         photo_filename = None
         if photo and photo.filename:
             try:
-                photo_filename = self.file_service.save_review_photo(photo, review_id)
-                self.review_repo.update_photo_filename(review_id, photo_filename)
+                photo_filename = self.file_service.save_review_photo(photo)
             except Exception as e:
                 print(f"画像保存エラー: {e}")
-                # トランザクション処理不備
-                # 画像保存失敗時に口コミをロールバックしていない
-                # 本来はトランザクションを使って、画像保存失敗時は口コミも削除すべき
-                # 画像保存失敗しても口コミは作成済みなので成功として返す
+                return {'success': False, 'error': '画像の保存に失敗しました'}
+
+        review_id = None
+        try:
+            review_id = self.review_repo.create(review_data, photo_filename=photo_filename)
+        finally:
+            if not review_id and photo_filename:
+                self.file_service.delete_review_photo(photo_filename)
+
+        if not review_id:
+            return {'success': False, 'error': '口コミの作成に失敗しました'}
 
         return {
             'success': True,
