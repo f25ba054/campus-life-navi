@@ -31,7 +31,7 @@ class StatsService:
 
     def get_spots_by_area(self, area_filter=None):
         """棟別施設数を取得"""
-        areas = self.repository.fetch_spots_by_area(area_filter)
+        areas = self.repository.fetch_spots_by_area(area_filter=area_filter)
         if not areas:
             return []
 

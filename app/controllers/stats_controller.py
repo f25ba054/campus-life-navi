@@ -21,9 +21,8 @@ def get_summary():
 def get_spots_by_area():
     """棟別施設数を取得"""
     try:
-        # オプションで特定棟のみ取得可能（バグ: SQLインジェクション脆弱性あり）
-        area = request.args.get('area')
-        areas = stats_service.get_spots_by_area(area)
+        area_filter = request.args.get('area')
+        areas = stats_service.get_spots_by_area(area_filter=area_filter)
         return jsonify(areas), 200
     except Exception as e:
         print(f"棟別統計取得エラー: {e}")
