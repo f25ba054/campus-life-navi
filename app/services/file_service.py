@@ -1,7 +1,10 @@
 """
 ファイルアップロード処理
 """
+from contextlib import contextmanager
 import os
+from uuid import uuid4
+
 from config import Config
 
 class FileService:
@@ -45,6 +48,34 @@ class FileService:
         file.save(file_path)
 
         return filename
+
+    @contextmanager
+    def stage_review_photo_deletion(self, filename):
+        """口コミ削除が確定するまで写真を退避する。"""
+        if not filename:
+            yield
+            return
+        if filename != os.path.basename(filename) or filename in {'.', '..'}:
+            raise ValueError('口コミ写真のファイル名が不正です')
+
+        source = os.path.join(Config.UPLOAD_FOLDER, filename)
+        staged_name = f'.review-delete-{uuid4().hex}'
+        staged = os.path.join(Config.UPLOAD_FOLDER, staged_name)
+
+        try:
+            os.replace(source, staged)
+        except FileNotFoundError:
+            # すでに画像がない口コミはそのまま削除できる。
+            yield
+            return
+
+        try:
+            yield
+        except Exception:
+            os.replace(staged, source)
+            raise
+        else:
+            self.delete_review_photo(staged_name)
 
     def delete_review_photo(self, filename):
         """口コミ写真を削除"""
