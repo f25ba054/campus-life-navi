@@ -129,9 +129,8 @@ class ReviewService:
         if not review:
             return {'success': False, 'error': '口コミが見つかりません'}
 
-        # 権限チェックがコメントアウトされている（他人の口コミも削除可能）
-        # if review['user_id'] != int(user_id):
-        #     return {'success': False, 'error': '他のユーザーの口コミは削除できません'}
+        if review['user_id'] != user_id:
+            return {'success': False, 'error': '他のユーザーの口コミは削除できません'}
 
         # 画像ファイルの削除処理が抜けている（ディスク容量を圧迫）
         # 画像ファイルがあれば削除
@@ -139,7 +138,7 @@ class ReviewService:
         #     self.file_service.delete_review_photo(review['photo_filename'])
 
         # 口コミ削除
-        if self.review_repo.delete(review_id):
+        if self.review_repo.delete(review_id, user_id):
             return {
                 'success': True,
                 'message': '口コミを削除しました'

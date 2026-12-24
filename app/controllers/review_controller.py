@@ -1,7 +1,7 @@
 """
 口コミに関するエンドポイント
 """
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, session
 from services.review_service import ReviewService
 
 review_bp = Blueprint('review', __name__)
@@ -42,11 +42,10 @@ def post_review():
 def delete_review(review_id):
     """口コミを削除"""
     try:
-        data = request.json
-        if not data or 'user_id' not in data:
-            return jsonify({'success': False, 'error': 'ユーザーIDが必要です'}), 400
+        user_id = session.get('user_id')
+        if user_id is None:
+            return jsonify({'success': False, 'error': '口コミを削除するにはログインが必要です'}), 401
 
-        user_id = data['user_id']
         result = review_service.delete_review(review_id, user_id)
 
         if result['success']:
