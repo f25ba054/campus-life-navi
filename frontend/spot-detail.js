@@ -127,38 +127,46 @@ async function loadReviews() {
             const reviewDate = new Date(review.created_at);
             const dateStr = `${reviewDate.getFullYear()}年${reviewDate.getMonth() + 1}月${reviewDate.getDate()}日`;
 
-            // 画像がある場合は画像HTMLを追加（クリックで拡大表示）
-            const photoHtml = review.photo_filename
-                ? `<div style="margin-top: 15px;">
-                       <img src="assets/images/reviews/${review.photo_filename}"
-                            alt="口コミ画像"
-                            onclick="showImageModal('assets/images/reviews/${review.photo_filename}')"
-                            style="max-width: 100%; max-height: 250px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); cursor: pointer;">
-                   </div>`
-                : '';
-
-            // 自分の口コミの場合、削除ボタンを表示
-            const deleteButtonHtml = (currentUser && Number(review.user_id) === Number(currentUser.user_id))
-                ? `<button onclick="deleteReview(${review.review_id})"
-                           style="margin-top: 10px; padding: 8px 16px; background: #dc3545; color: white; border: none; border-radius: 5px; cursor: pointer;">
-                       削除
-                   </button>`
-                : '';
-
-            // XSS脆弱性（review_contentをエスケープせずにHTMLに挿入）
-            const reviewHtml = `
-                <div class="review-item" data-review-id="${review.review_id}">
-                    <div class="review-header">
-                        <span class="reviewer-name">${review.user_name}</span>
-                        <span class="review-date">${dateStr}</span>
-                    </div>
-                    <div class="review-rating">${'★'.repeat(review.rating)}${'☆'.repeat(5 - review.rating)}</div>
-                    <div class="review-text">${review.review_content}</div>
-                    ${photoHtml}
-                    ${deleteButtonHtml}
+            const reviewItem = document.createElement('div');
+            reviewItem.className = 'review-item';
+            reviewItem.dataset.reviewId = review.review_id;
+            reviewItem.innerHTML = `
+                <div class="review-header">
+                    <span class="reviewer-name"></span>
+                    <span class="review-date"></span>
                 </div>
+                <div class="review-rating"></div>
+                <div class="review-text"></div>
             `;
-            reviewsList.insertAdjacentHTML('beforeend', reviewHtml);
+            reviewItem.querySelector('.reviewer-name').textContent = review.user_name;
+            reviewItem.querySelector('.review-date').textContent = dateStr;
+
+            const rating = Number(review.rating);
+            reviewItem.querySelector('.review-rating').textContent =
+                '★'.repeat(rating) + '☆'.repeat(5 - rating);
+            reviewItem.querySelector('.review-text').textContent = review.review_content;
+
+            if (review.photo_filename) {
+                const photoContainer = document.createElement('div');
+                photoContainer.style.marginTop = '15px';
+                const photo = document.createElement('img');
+                photo.src = `assets/images/reviews/${encodeURIComponent(review.photo_filename)}`;
+                photo.alt = '口コミ画像';
+                photo.style.cssText = 'max-width: 100%; max-height: 250px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); cursor: pointer;';
+                photo.addEventListener('click', () => showImageModal(photo.src));
+                photoContainer.appendChild(photo);
+                reviewItem.appendChild(photoContainer);
+            }
+
+            if (currentUser && Number(review.user_id) === Number(currentUser.user_id)) {
+                const deleteButton = document.createElement('button');
+                deleteButton.textContent = '削除';
+                deleteButton.style.cssText = 'margin-top: 10px; padding: 8px 16px; background: #dc3545; color: white; border: none; border-radius: 5px; cursor: pointer;';
+                deleteButton.addEventListener('click', () => deleteReview(review.review_id));
+                reviewItem.appendChild(deleteButton);
+            }
+
+            reviewsList.appendChild(reviewItem);
         });
     } catch (error) {
         console.error('口コミの取得に失敗しました:', error);
@@ -350,13 +358,15 @@ function showImageModal(imageSrc) {
             z-index: 9999;
             cursor: pointer;
         " onclick="closeImageModal()">
-            <img src="${imageSrc}"
-                 alt="拡大画像"
+            <img alt="拡大画像"
                  style="max-width: 90%; max-height: 90%; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.5);">
         </div>
     `;
 
-    document.body.insertAdjacentHTML('beforeend', modalHtml);
+    const modal = document.createElement('template');
+    modal.innerHTML = modalHtml;
+    modal.content.querySelector('img').src = imageSrc;
+    document.body.appendChild(modal.content);
 }
 
 // モーダルを閉じる
